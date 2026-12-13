@@ -36,12 +36,8 @@ export class ArticlesService {
     return this.http.post<{ article: Article }>('/articles', { article: article }).pipe(map(data => data.article));
   }
 
-  update(article: Partial<Article>): Observable<Article> {
-    return this.http
-      .put<{ article: Article }>(`/articles/${article.slug}`, {
-        article: article,
-      })
-      .pipe(map(data => data.article));
+  update({ slug, ...article }: Partial<Article>): Observable<Article> {
+    return this.http.put<{ article: Article }>(`/articles/${slug}`, { article }).pipe(map(data => data.article));
   }
 
   favorite(slug: string): Observable<Article> {

@@ -23,6 +23,8 @@ bun run start
 
 Run `bun run setup` again after a `git pull` that updates the `realworld` submodule.
 
+The app calls the API at `/api` on its own origin: `bun run start` proxies it to `localhost:8080`, `make up` runs the app with the backend in docker compose at `localhost:8000`, and `make test-e2e` runs the Playwright tests against that stack.
+
 ### Building the project
 
 Run `bun run build` to build the project. The build artifacts will be stored in the `dist/` directory.

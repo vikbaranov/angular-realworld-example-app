@@ -232,7 +232,7 @@ describe('ArticlesService', () => {
       const promise = firstValueFrom(service.update(updates));
       const req = httpMock.expectOne(`/articles/${updates.slug}`);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ article: updates });
+      expect(req.request.body).toEqual({ article: { title: updates.title, description: updates.description } });
       req.flush({ article: { ...mockArticle, ...updates } });
       const article = await promise;
       expect(article.title).toBe(updates.title);

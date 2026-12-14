@@ -44,8 +44,8 @@ jobs:
       - name: Read targets
         id: targets
         run: |
-          bucket=$(aws ssm get-parameter --name /infra/dev/us-east-1/edge/bucket_name --query Parameter.Value --output text)
-          distribution=$(aws ssm get-parameter --name /infra/dev/us-east-1/edge/distribution_id --query Parameter.Value --output text)
+          bucket=$(aws ssm get-parameter --name /infra/dev/us-east-1/edge/sites/web/bucket_name --query Parameter.Value --output text)
+          distribution=$(aws ssm get-parameter --name /infra/dev/us-east-1/edge/sites/web/distribution_id --query Parameter.Value --output text)
           echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
           echo "distribution=$distribution" >> "$GITHUB_OUTPUT"
       - name: Upload assets

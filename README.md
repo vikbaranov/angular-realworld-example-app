@@ -2,6 +2,8 @@
 
 > ### Angular codebase containing real world examples (CRUD, auth, advanced patterns, etc) that adheres to the [RealWorld](https://realworld.show) spec and API.
 
+Fork documentation (local run, tests, CI, deploy): [docs/README.md](docs/README.md).
+
 ### [RealWorld](https://realworld.show)
 
 This codebase was created to demonstrate a fully fledged application built with Angular that interacts with an actual backend server including CRUD operations, authentication, routing, pagination, and more. We've gone to great lengths to adhere to the [Angular Styleguide](https://angular.dev/style-guide) & best practices.

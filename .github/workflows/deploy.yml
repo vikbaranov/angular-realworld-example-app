@@ -7,16 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Full commit SHA of a build that is already deployed
+        description: Full commit SHA of a saved build
         required: true
         type: string
+      environment:
+        description: Environment that gets the build
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
 
 permissions:
   contents: read
-
-concurrency:
-  group: deploy
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -46,8 +49,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  deploy:
-    name: Deploy
+  dev:
+    name: Deploy to dev
     if: github.event_name == 'push'
     needs: build
     permissions:
@@ -57,9 +60,23 @@ jobs:
     uses: ./.github/workflows/deploy-site.yml
     with:
       sha: ${{ github.sha }}
+      environment: dev
 
-  rollback:
-    name: Roll back
+  prod:
+    name: Deploy to prod
+    if: github.event_name == 'push'
+    needs: dev
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      sha: ${{ github.sha }}
+      environment: prod
+
+  manual:
+    name: Deploy a saved build
     if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
@@ -68,3 +85,4 @@ jobs:
     uses: ./.github/workflows/deploy-site.yml
     with:
       sha: ${{ inputs.sha }}
+      environment: ${{ inputs.environment }}

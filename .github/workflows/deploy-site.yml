@@ -7,6 +7,10 @@ on:
         description: Full commit SHA of the build to deploy
         required: true
         type: string
+      environment:
+        description: Name of the GitHub Environment that holds the target
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +20,10 @@ jobs:
     name: Deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
@@ -56,33 +64,44 @@ jobs:
           path: ${{ env.SITE }}
           run-id: ${{ steps.build.outputs.run-id }}
           github-token: ${{ github.token }}
+      - name: Report a missing target
+        if: vars.DEPLOY_ROLE_ARN == ''
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "::notice::The environment $ENVIRONMENT has no target. The variable DEPLOY_ROLE_ARN is empty. The job deploys nothing."
       - name: Get AWS credentials
+        if: vars.DEPLOY_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.FRONTEND_DEPLOY_ROLE_ARN }}
-          aws-region: us-east-1
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
       - name: Read targets
+        if: vars.DEPLOY_ROLE_ARN != ''
         id: targets
         env:
-          PREFIX: /infra/dev/us-east-1/edge/sites/web
+          PREFIX: ${{ vars.SITE_SSM_PREFIX }}
         run: |
           for key in bucket_name distribution_id domain; do
             value=$(aws ssm get-parameter --name "$PREFIX/$key" --query Parameter.Value --output text)
             echo "$key=$value" >> "$GITHUB_OUTPUT"
           done
       - name: Upload assets
+        if: vars.DEPLOY_ROLE_ARN != ''
         env:
           BUCKET: ${{ steps.targets.outputs.bucket_name }}
         run: aws s3 sync "$SITE" "s3://$BUCKET" --exclude index.html --cache-control "public,max-age=31536000,immutable"
       - name: Upload index
+        if: vars.DEPLOY_ROLE_ARN != ''
         env:
           BUCKET: ${{ steps.targets.outputs.bucket_name }}
         run: aws s3 cp "$SITE/index.html" "s3://$BUCKET/index.html" --cache-control no-cache
       - name: Invalidate index
+        if: vars.DEPLOY_ROLE_ARN != ''
         env:
           DISTRIBUTION: ${{ steps.targets.outputs.distribution_id }}
         run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths /index.html
       - name: Wait for the new index
+        if: vars.DEPLOY_ROLE_ARN != ''
         env:
           URL: https://${{ steps.targets.outputs.domain }}/index.html
           TIMEOUT_SECONDS: 300
@@ -100,6 +119,7 @@ jobs:
   smoke:
     name: Smoke test
     needs: deploy
+    if: needs.deploy.outputs.domain != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -123,6 +143,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: smoke-test-results
+          name: smoke-test-results-${{ inputs.environment }}
           path: test-results/
           retention-days: 14

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Stub of `gh api <path> --jq <filter>`. It reads the API data from the file $GH_FIXTURE.
+set -euo pipefail
+if [ "$1" != api ] || [ "$3" != --jq ]; then
+  echo "stub gh: unexpected arguments: $*" >&2
+  exit 2
+fi
+path="${2%%\?*}"
+query=""
+if [[ "$2" == *\?* ]]; then query="${2#*\?}"; fi
+param() { tr '&' '\n' <<<"$query" | sed -n "s/^$1=//p"; }
+case "$path" in
+  repos/*/actions/workflows/*/runs)
+    jq --arg sha "$(param head_sha)" --arg branch "$(param branch)" --arg event "$(param event)" --arg status "$(param status)" \
+      '{workflow_runs: [.runs[]
+        | select($sha == "" or .head_sha == $sha)
+        | select($branch == "" or .head_branch == $branch)
+        | select($event == "" or .event == $event)
+        | select($status == "" or .status == $status or .conclusion == $status)]}' "$GH_FIXTURE"
+    ;;
+  repos/*/actions/runs/*/artifacts)
+    run="${path%/artifacts}"
+    jq --argjson run "${run##*/}" --arg name "$(param name)" \
+      '{artifacts: [.runs[] | select(.id == $run) | .artifacts[] | select($name == "" or .name == $name)]}' "$GH_FIXTURE"
+    ;;
+  repos/*/actions/runs/*/jobs)
+    run="${path%/jobs}"
+    jq --argjson run "${run##*/}" '{jobs: [.runs[] | select(.id == $run) | .jobs[]]}' "$GH_FIXTURE"
+    ;;
+  repos/*/commits/main)
+    jq '{sha: .main}' "$GH_FIXTURE"
+    ;;
+  *)
+    echo "stub gh: unexpected path: $path" >&2
+    exit 2
+    ;;
+esac | jq -r "$4"
